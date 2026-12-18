@@ -1,0 +1,99 @@
+name: Build Fireroz Sathi
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend tests and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+        working-directory: backend
+      - run: npm test
+        working-directory: backend
+      - run: npm run build
+        working-directory: backend
+
+  admin-panel:
+    name: Admin panel tests and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: admin-panel/package-lock.json
+      - run: npm ci
+        working-directory: admin-panel
+      - run: npm test
+        working-directory: admin-panel
+      - run: npm run typecheck
+        working-directory: admin-panel
+      - run: npm run build
+        working-directory: admin-panel
+
+  android:
+    name: Flutter checks and Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate Android Gradle wrapper and platform scaffolding
+        working-directory: frontend
+        run: flutter create --platforms=android --org com.firerozsathi --project-name fireroz_sathi .
+      - name: Install Flutter packages
+        working-directory: frontend
+        run: flutter pub get
+      - name: Analyze Dart source
+        working-directory: frontend
+        run: flutter analyze
+      - name: Run Flutter tests
+        working-directory: frontend
+        run: flutter test
+      - name: Build release APK
+        working-directory: frontend
+        run: flutter build apk --release
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: fireroz-sathi-android-apk
+          path: frontend/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  source-archive:
+    name: Package source project
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create source ZIP without generated dependencies
+        run: |
+          mkdir -p /tmp/project-package/Fireroz-Sathi-Project
+          rsync -a --exclude='.git/' --exclude='node_modules/' --exclude='dist/' --exclude='build/' --exclude='.dart_tool/' ./ /tmp/project-package/Fireroz-Sathi-Project/
+          cd /tmp/project-package
+          zip -qr "$GITHUB_WORKSPACE/Fireroz-Sathi-Complete-Project.zip" Fireroz-Sathi-Project
+      - name: Validate source ZIP
+        run: unzip -t Fireroz-Sathi-Complete-Project.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fireroz-sathi-source
+          path: Fireroz-Sathi-Complete-Project.zip
+          if-no-files-found: error
+          retention-days: 14
