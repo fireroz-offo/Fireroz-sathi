@@ -1,0 +1,1 @@
+import test from 'node:test';import assert from 'node:assert';import {server} from '../src/app.js';test('health',async()=>{await new Promise(r=>server.listen(0,r));const p=server.address().port;const j=await(await fetch(`http://127.0.0.1:${p}/health`)).json();assert.equal(j.ok,true);server.close();});

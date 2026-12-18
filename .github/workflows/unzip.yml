@@ -1,43 +1,40 @@
-name: Validate and extract project ZIP
-
+name: Retrieve, validate, and extract Phase 1 ZIP
 on:
-  push:
-    branches: [main, master]
-    paths:
-      - 'Fireroz-Sathi-Complete-Project*.zip'
-      - '.github/workflows/unzip.yml'
+  workflow_run:
+    workflows: ['Phase 1 build and tests']
+    types: [completed]
   workflow_dispatch:
-
+    inputs:
+      artifact_run_id:
+        description: Successful workflow run ID containing the ZIP artifact (blank uses current run)
+        required: false
+        type: string
 permissions:
+  actions: read
   contents: read
-
 jobs:
-  validate-and-extract:
-    name: Validate and extract project ZIP
+  extract:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Find, validate and extract the source ZIP
+      - uses: actions/download-artifact@v4
+        with:
+          name: fireroz-saathi-phase-1-zip
+          path: incoming
+          run-id: ${{ inputs.artifact_run_id || github.event.workflow_run.id || github.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Safely extract and validate ZIP
+        shell: bash
         run: |
-          set -euo pipefail
-          archive="$(find . -maxdepth 1 -type f -name 'Fireroz-Sathi-Complete-Project*.zip' -print -quit)"
-          if [ -z "$archive" ]; then
-            echo 'No Fireroz-Sathi-Complete-Project ZIP found at repository root.' >&2
+          files=(incoming/*.zip)
+          if [ "${#files[@]}" -ne 1 ] || [ ! -f "${files[0]}" ]; then
+            echo "Expected exactly one ZIP artifact in incoming/" >&2
             exit 1
           fi
-          echo "Using archive: $archive"
-          unzip -t "$archive"
-          mkdir -p extracted
-          unzip -q "$archive" -d extracted
-          test -f extracted/Fireroz-Sathi-Project/frontend/pubspec.yaml
-          test -f extracted/Fireroz-Sathi-Project/backend/package.json
-          test -f extracted/Fireroz-Sathi-Project/admin-panel/package.json
-          test -f extracted/Fireroz-Sathi-Project/README.md
-          echo 'ZIP integrity and required project folders verified.'
-      - name: Upload extracted project files
-        uses: actions/upload-artifact@v4
+          python3 .github/scripts/safe_extract.py "${files[0]}" unzipped
+      - uses: actions/upload-artifact@v4
         with:
-          name: fireroz-sathi-extracted-project
-          path: extracted/Fireroz-Sathi-Project/
+          name: extracted-fireroz-saathi-phase-1
+          path: unzipped/
           if-no-files-found: error
-          retention-days: 14

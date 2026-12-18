@@ -1,0 +1,1 @@
+import React from 'react';import {createRoot} from 'react-dom/client';createRoot(document.getElementById('root')).render(<main style={{fontFamily:'sans-serif',background:'#F7FDF8',minHeight:'100vh',padding:24}}><h1 style={{color:'#16A34A'}}>Fireroz Saathi Admin</h1><p>Phase 1 foundation. No fake dashboard.</p></main>);

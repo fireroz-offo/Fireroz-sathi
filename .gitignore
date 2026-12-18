@@ -1,0 +1,10 @@
+build/
+.dart_tool/
+node_modules/
+dist/
+.env
+*.log
+frontend/android/local.properties
+frontend/android/.gradle/
+frontend/.flutter-plugins
+frontend/.flutter-plugins-dependencies
