@@ -15,85 +15,108 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Extract source project ZIP
+        run: |
+          set -euo pipefail
+          archive="$(find . -maxdepth 1 -type f -name 'Fireroz-Sathi-Complete-Project*.zip' -print -quit)"
+          if [ -z "$archive" ]; then echo 'Project ZIP not found at repository root.' >&2; exit 1; fi
+          mkdir -p .ci-project
+          unzip -q "$archive" -d .ci-project
+          test -f .ci-project/Fireroz-Sathi-Project/backend/package.json
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: backend/package-lock.json
+          cache-dependency-path: .ci-project/Fireroz-Sathi-Project/backend/package-lock.json
       - run: npm ci
-        working-directory: backend
+        working-directory: .ci-project/Fireroz-Sathi-Project/backend
       - run: npm test
-        working-directory: backend
+        working-directory: .ci-project/Fireroz-Sathi-Project/backend
       - run: npm run build
-        working-directory: backend
+        working-directory: .ci-project/Fireroz-Sathi-Project/backend
 
   admin-panel:
     name: Admin panel tests and build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Extract source project ZIP
+        run: |
+          set -euo pipefail
+          archive="$(find . -maxdepth 1 -type f -name 'Fireroz-Sathi-Complete-Project*.zip' -print -quit)"
+          if [ -z "$archive" ]; then echo 'Project ZIP not found at repository root.' >&2; exit 1; fi
+          mkdir -p .ci-project
+          unzip -q "$archive" -d .ci-project
+          test -f .ci-project/Fireroz-Sathi-Project/admin-panel/package.json
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: admin-panel/package-lock.json
+          cache-dependency-path: .ci-project/Fireroz-Sathi-Project/admin-panel/package-lock.json
       - run: npm ci
-        working-directory: admin-panel
+        working-directory: .ci-project/Fireroz-Sathi-Project/admin-panel
       - run: npm test
-        working-directory: admin-panel
+        working-directory: .ci-project/Fireroz-Sathi-Project/admin-panel
       - run: npm run typecheck
-        working-directory: admin-panel
+        working-directory: .ci-project/Fireroz-Sathi-Project/admin-panel
       - run: npm run build
-        working-directory: admin-panel
+        working-directory: .ci-project/Fireroz-Sathi-Project/admin-panel
 
   android:
     name: Flutter checks and Android APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Extract source project ZIP
+        run: |
+          set -euo pipefail
+          archive="$(find . -maxdepth 1 -type f -name 'Fireroz-Sathi-Complete-Project*.zip' -print -quit)"
+          if [ -z "$archive" ]; then echo 'Project ZIP not found at repository root.' >&2; exit 1; fi
+          mkdir -p .ci-project
+          unzip -q "$archive" -d .ci-project
+          test -f .ci-project/Fireroz-Sathi-Project/frontend/pubspec.yaml
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
       - name: Generate Android Gradle wrapper and platform scaffolding
-        working-directory: frontend
+        working-directory: .ci-project/Fireroz-Sathi-Project/frontend
         run: flutter create --platforms=android --org com.firerozsathi --project-name fireroz_sathi .
       - name: Install Flutter packages
-        working-directory: frontend
+        working-directory: .ci-project/Fireroz-Sathi-Project/frontend
         run: flutter pub get
       - name: Analyze Dart source
-        working-directory: frontend
+        working-directory: .ci-project/Fireroz-Sathi-Project/frontend
         run: flutter analyze
       - name: Run Flutter tests
-        working-directory: frontend
+        working-directory: .ci-project/Fireroz-Sathi-Project/frontend
         run: flutter test
       - name: Build release APK
-        working-directory: frontend
+        working-directory: .ci-project/Fireroz-Sathi-Project/frontend
         run: flutter build apk --release
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
           name: fireroz-sathi-android-apk
-          path: frontend/build/app/outputs/flutter-apk/app-release.apk
+          path: .ci-project/Fireroz-Sathi-Project/frontend/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
 
   source-archive:
-    name: Package source project
+    name: Validate and share source ZIP
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Create source ZIP without generated dependencies
+      - name: Find and validate source ZIP
         run: |
-          mkdir -p /tmp/project-package/Fireroz-Sathi-Project
-          rsync -a --exclude='.git/' --exclude='node_modules/' --exclude='dist/' --exclude='build/' --exclude='.dart_tool/' ./ /tmp/project-package/Fireroz-Sathi-Project/
-          cd /tmp/project-package
-          zip -qr "$GITHUB_WORKSPACE/Fireroz-Sathi-Complete-Project.zip" Fireroz-Sathi-Project
-      - name: Validate source ZIP
-        run: unzip -t Fireroz-Sathi-Complete-Project.zip
+          set -euo pipefail
+          archive="$(find . -maxdepth 1 -type f -name 'Fireroz-Sathi-Complete-Project*.zip' -print -quit)"
+          if [ -z "$archive" ]; then echo 'Project ZIP not found at repository root.' >&2; exit 1; fi
+          unzip -t "$archive"
+          cp "$archive" "$RUNNER_TEMP/Fireroz-Sathi-Complete-Project.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: fireroz-sathi-source
-          path: Fireroz-Sathi-Complete-Project.zip
+          path: ${{ runner.temp }}/Fireroz-Sathi-Complete-Project.zip
           if-no-files-found: error
           retention-days: 14
