@@ -19,6 +19,21 @@ jobs:
         run: cd frontend && flutter pub get && dart format --output=none --set-exit-if-changed . && flutter analyze && flutter test
       - name: Install Android NDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;26.1.10909125"
+      - name: Configure Maven mirror for Flutter Gradle plugin
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          settings = Path(os.environ['FLUTTER_ROOT']) / 'packages/flutter_tools/gradle/settings.gradle.kts'
+          text = settings.read_text()
+          central = '        mavenCentral()'
+          mirror = '        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }'
+          if mirror not in text:
+              if central not in text:
+                  raise SystemExit(f'Could not find mavenCentral() in {settings}')
+              settings.write_text(text.replace(central, mirror + '\n' + central, 1))
+          print(f'Configured Maven Central mirror in {settings}')
+          PY
       - name: Android release build
         run: cd frontend && flutter build apk --release
       - name: Package project ZIP
