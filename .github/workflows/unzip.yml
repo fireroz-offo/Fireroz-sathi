@@ -1,58 +1,43 @@
 name: Validate and extract project ZIP
 
 on:
-  workflow_run:
-    workflows: [Build Fireroz Sathi]
-    types: [completed]
+  push:
+    branches: [main, master]
+    paths:
+      - 'Fireroz-Sathi-Complete-Project*.zip'
+      - '.github/workflows/unzip.yml'
   workflow_dispatch:
-    inputs:
-      run_id:
-        description: Successful build workflow run ID containing the source ZIP artifact
-        required: true
-        type: string
 
 permissions:
-  actions: read
   contents: read
 
 jobs:
   validate-and-extract:
-    name: Validate source archive
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success')
+    name: Validate and extract project ZIP
     runs-on: ubuntu-latest
     steps:
-      - name: Select source build run
-        id: source
-        env:
-          EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
-          INPUT_RUN_ID: ${{ inputs.run_id }}
-          EVENT_NAME: ${{ github.event_name }}
+      - uses: actions/checkout@v4
+      - name: Find, validate and extract the source ZIP
         run: |
-          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_RUN_ID" ]; then
-            echo "run_id=$INPUT_RUN_ID" >> "$GITHUB_OUTPUT"
-          elif [ "$EVENT_NAME" = "workflow_run" ]; then
-            echo "run_id=$EVENT_RUN_ID" >> "$GITHUB_OUTPUT"
-          else
-            echo "A successful build run ID is required." >&2
+          set -euo pipefail
+          archive="$(find . -maxdepth 1 -type f -name 'Fireroz-Sathi-Complete-Project*.zip' -print -quit)"
+          if [ -z "$archive" ]; then
+            echo 'No Fireroz-Sathi-Complete-Project ZIP found at repository root.' >&2
             exit 1
           fi
-      - name: Download source artifact from build run
-        uses: actions/download-artifact@v4
-        with:
-          name: fireroz-sathi-source
-          path: downloaded
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: ${{ steps.source.outputs.run_id }}
-      - name: Test ZIP integrity
-        run: unzip -t downloaded/Fireroz-Sathi-Complete-Project.zip
-      - name: Extract project archive
-        run: unzip -q downloaded/Fireroz-Sathi-Complete-Project.zip -d extracted
-      - name: Confirm project structure
-        run: |
+          echo "Using archive: $archive"
+          unzip -t "$archive"
+          mkdir -p extracted
+          unzip -q "$archive" -d extracted
           test -f extracted/Fireroz-Sathi-Project/frontend/pubspec.yaml
           test -f extracted/Fireroz-Sathi-Project/backend/package.json
           test -f extracted/Fireroz-Sathi-Project/admin-panel/package.json
           test -f extracted/Fireroz-Sathi-Project/README.md
-          echo "ZIP integrity and required project folders verified."
+          echo 'ZIP integrity and required project folders verified.'
+      - name: Upload extracted project files
+        uses: actions/upload-artifact@v4
+        with:
+          name: fireroz-sathi-extracted-project
+          path: extracted/Fireroz-Sathi-Project/
+          if-no-files-found: error
+          retention-days: 14
